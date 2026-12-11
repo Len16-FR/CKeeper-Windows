@@ -28,7 +28,7 @@ Méthode rapide : la liste molette
   Clic molette ou Échap ............... ferme la liste
 
 Méthode clavier : la recherche
-  Ctrl+Alt+V .......................... ouvre la fenêtre de recherche
+  Ctrl+Alt+V (par défaut) ............. ouvre la fenêtre de recherche
   Tapez quelques lettres .............. filtre l'historique
   Entrée .............................. colle l'élément choisi
 
@@ -53,7 +53,8 @@ Quand une application n'accepte pas le collage :
 
   1. Copiez le texte (Ctrl+C) comme d'habitude.
   2. Cliquez dans la fenêtre où le texte doit être saisi.
-  3. Appuyez sur Ctrl+Alt+T : CKeeper saisit le texte à votre place.
+  3. Appuyez sur Ctrl+Alt+T (par défaut) : CKeeper saisit le texte
+     à votre place.
 
   Échap ............................... arrête la saisie
 
@@ -110,7 +111,8 @@ demandez.
  PARAMÈTRES ET VERSION
 ---------------------------------------------------------------------
 
-Clic droit sur l'icône > Paramètres...
+Clic droit sur l'icône > Paramètres... (raccourcis modifiables dans
+Général et Saisie automatique).
 Les changements s'appliquent dès que vous cliquez sur OK ou Appliquer.
 
 Clic droit sur l'icône > À propos de CKeeper... : version installée.
@@ -124,3 +126,10 @@ Clic droit sur l'icône > À propos de CKeeper... : version installée.
   peut-être. Changez-le dans Paramètres > Général.
 - La saisie automatique ne fonctionne pas dans une fenêtre lancée
   « en tant qu'administrateur » : c'est une protection de Windows.
+
+
+---------------------------------------------------------------------
+ DÉVELOPPEMENT
+---------------------------------------------------------------------
+
+Projet développé avec l'assistance d'une IA et testé localement.

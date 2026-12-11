@@ -14,9 +14,7 @@ Gestionnaire d'historique du presse-papiers pour Windows, **léger** et **chiffr
 
 Aucun outil à installer : Windows fournit le compilateur C# du .NET Framework.
 
-```
-build.cmd
-```
+    build.cmd
 
 Le programme est créé dans `bin\CKeeper.exe`.
 
@@ -25,7 +23,7 @@ Le programme est créé dans `bin\CKeeper.exe`.
 ## Utilisation
 
 ### Liste molette
-**Double appui sur Ctrl** (ou Ctrl+Maj+V) : la liste apparaît à côté du curseur et **le suit**. Elle ne prend jamais le focus : la fenêtre où vous travaillez reste active.
+**Double appui sur Ctrl** (ou `Ctrl+Shift+V` par défaut) : la liste apparaît à côté du curseur et **le suit**. Elle ne prend jamais le focus : la fenêtre où vous travaillez reste active.
 
 | Action | Geste |
 |---|---|
@@ -41,7 +39,7 @@ Le programme est créé dans `bin\CKeeper.exe`.
 La molette et le clic molette ne sont captés que pendant que la liste est ouverte.
 
 ### Fenêtre de recherche
-**Ctrl+Alt+V** ou clic sur l'icône : recherche dès la frappe, ↑/↓, **Entrée** colle, Maj+Entrée copie seulement, Ctrl+1…9 colle directement, Ctrl+P épingle, Ctrl+Suppr supprime, Tab affiche l'aperçu.
+**Ctrl+Alt+V** (par défaut) ou clic sur l'icône : recherche dès la frappe, ↑/↓, **Entrée** colle, Maj+Entrée copie seulement, Ctrl+1…9 colle directement, Ctrl+P épingle, Ctrl+Suppr supprime, Tab affiche l'aperçu.
 
 Types gérés : texte, liens, couleurs (`#RRGGBB`, `0xRRGGBB`), images (stockées en PNG) et fichiers copiés depuis l'Explorateur.
 
@@ -50,7 +48,7 @@ Pour les applications où le collage n'est pas disponible, CKeeper peut saisir l
 
 | Depuis | Comment |
 |---|---|
-| N'importe où | cliquer dans la fenêtre cible, puis **Ctrl+Alt+T** : saisit le **contenu du presse-papiers** |
+| N'importe où | cliquer dans la fenêtre cible, puis **Ctrl+Alt+T** (par défaut) : saisit le **contenu du presse-papiers** |
 | Liste molette | choisir l'élément à la molette puis **Ctrl+Alt+T** |
 | Fenêtre de recherche | **Ctrl+Entrée** ou clic droit > « Saisie automatique » |
 | Menu de l'icône | « Saisie automatique du presse-papiers (dans 3 s) » |
@@ -116,7 +114,6 @@ Si la session Windows ne peut plus ouvrir l'historique (profil recréé, nouveau
 
 ## Architecture
 
-```
 src/
   Program.cs          point d'entrée, instance unique
   TrayApp.cs          icône, historique, purge, persistance, liste molette, saisie automatique
@@ -135,7 +132,6 @@ src/
   Settings.cs         paramètres (.ini)
   Theme.cs            thème clair / sombre, icône dessinée
   Native.cs           appels Win32
-```
 
 Format `historique.ckdb` (version 3) :
 `"CKDB" | 3 | KeyId(16) | len + DPAPI(clé maître) | len + Récupération(clé maître) | IV(16) | len + AES-256-CBC(Deflate(données)) | HMAC-SHA256(tout ce qui précède)`
@@ -144,6 +140,8 @@ Enveloppe de récupération : `2 | IV | AES-256-CBC(clé maître) | HMAC-SHA256(
 
 ---
 
-## Licence
+## Développement & Licence
+
+Développé avec l'assistance d'une IA et testé localement.
 
 Distribué sous licence [MIT](LICENSE).
