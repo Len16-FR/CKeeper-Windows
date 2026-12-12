@@ -142,6 +142,8 @@ Enveloppe de récupération : `2 | IV | AES-256-CBC(clé maître) | HMAC-SHA256(
 
 ## Développement & Licence
 
+L'exécutable distribué n'est pas signé numériquement (pas de certificat payant) : Windows SmartScreen peut afficher un avertissement au premier lancement, et vous pouvez inspecter ou compiler les sources vous-même via `build.cmd`.
+
 Développé avec l'assistance d'une IA et testé localement.
 
 Distribué sous licence [MIT](LICENSE).
