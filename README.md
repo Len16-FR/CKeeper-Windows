@@ -142,7 +142,26 @@ Enveloppe de récupération : `2 | IV | AES-256-CBC(clé maître) | HMAC-SHA256(
 
 ## Développement & Licence
 
-L'exécutable distribué n'est pas signé numériquement (pas de certificat payant) : Windows SmartScreen peut afficher un avertissement au premier lancement, et vous pouvez inspecter ou compiler les sources vous-même via `build.cmd`.
+Les versions publiées sont compilées par GitHub Actions ([`build.yml`](.github/workflows/build.yml)) à partir du tag correspondant, avec la même commande `build.cmd`. Chaque release fournit :
+
+- `SHA256SUMS.txt` : empreintes SHA-256 de `CKeeper.exe` et `CKeeper.zip` ;
+- une **attestation de provenance** GitHub, qui prouve que l'exe vient de ce dépôt et de ce workflow :
+  `gh attestation verify CKeeper.exe --repo Len16-FR/CKeeper-Windows`
+
+Tant que la signature numérique n'est pas en place, Windows SmartScreen peut afficher un avertissement au premier lancement. Vous pouvez aussi inspecter ou compiler les sources vous-même via `build.cmd`.
+
+### Code signing policy
+
+Free code signing for Windows releases is requested from [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
+
+| Rôle | Membres |
+|---|---|
+| Committers and reviewers | [Len16-FR](https://github.com/Len16-FR) |
+| Approvers | [Len16-FR](https://github.com/Len16-FR) |
+
+Seuls les binaires compilés par le workflow GitHub Actions de ce dépôt, à partir de ses propres sources, sont signés. Chaque signature est approuvée manuellement.
+
+**Privacy policy** : ce programme ne transfère aucune information vers un autre système en réseau, sauf demande explicite de l'utilisateur ou de la personne qui l'installe ou l'utilise. *This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.*
 
 Développé avec l'assistance d'une IA et testé localement.
 

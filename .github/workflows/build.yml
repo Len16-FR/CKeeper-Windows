@@ -1,0 +1,113 @@
+# Compile CKeeper sur un runner Windows avec build.cmd (csc.exe du .NET Framework, rien a installer).
+# - A chaque push / pull request : compilation + exe non signe en artefact de test.
+# - Sur un tag vX.Y.Z : signature SignPath (si configuree), SHA-256, attestation de provenance
+#   et creation d'une release GitHub en BROUILLON (a relire puis publier a la main).
+#
+# Signature SignPath : inactive tant que le secret SIGNPATH_API_TOKEN n'existe pas.
+# Variables du depot a renseigner (Settings > Secrets and variables > Actions > Variables) :
+#   SIGNPATH_ORGANIZATION_ID, SIGNPATH_PROJECT_SLUG, SIGNPATH_SIGNING_POLICY_SLUG
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    permissions:
+      contents: write       # creation de la release (brouillon) sur un tag
+      id-token: write       # attestation de provenance
+      attestations: write
+      actions: read         # lecture de l'artefact par SignPath
+    env:
+      IS_RELEASE: ${{ startsWith(github.ref, 'refs/tags/v') }}
+      SIGNPATH_ENABLED: ${{ secrets.SIGNPATH_API_TOKEN != '' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Verifier que le tag correspond a la version
+        if: env.IS_RELEASE == 'true'
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}".TrimStart('v')
+          $m = Select-String -Path src/AssemblyInfo.cs -Pattern 'AssemblyInformationalVersion\("([^"]+)"\)'
+          $ver = $m.Matches[0].Groups[1].Value
+          if ($tag -ne $ver) { throw "Le tag v$tag ne correspond pas a AssemblyInformationalVersion ($ver)." }
+          "Version $ver"
+
+      - name: Compiler
+        shell: cmd
+        run: build.cmd
+
+      - name: Publier l'exe non signe (artefact)
+        id: unsigned
+        uses: actions/upload-artifact@v7
+        with:
+          name: CKeeper-unsigned
+          path: bin/CKeeper.exe
+          archive: false
+          if-no-files-found: error
+
+      - name: Signer avec SignPath
+        if: env.IS_RELEASE == 'true' && env.SIGNPATH_ENABLED == 'true'
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          github-artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
+          skip-decompress: true
+          wait-for-completion: true
+          output-artifact-directory: signed
+
+      - name: Preparer les fichiers de la release
+        if: env.IS_RELEASE == 'true'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          $exe = if (Test-Path signed/CKeeper.exe) { 'signed/CKeeper.exe' } else { 'bin/CKeeper.exe' }
+          Copy-Item $exe dist/CKeeper.exe
+          $sig = Get-AuthenticodeSignature dist/CKeeper.exe
+          "Signature : $($sig.Status) $($sig.SignerCertificate.Subject)"
+          if ($env:SIGNPATH_ENABLED -eq 'true' -and $sig.Status -ne 'Valid') { throw "Signature invalide : $($sig.Status)" }
+          Compress-Archive -Path dist/CKeeper.exe, LISEZMOI.txt, LICENSE -DestinationPath dist/CKeeper.zip
+          Get-ChildItem dist -File | Where-Object Name -ne 'SHA256SUMS.txt' | ForEach-Object {
+            "{0}  {1}" -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(), $_.Name
+          } | Set-Content -Encoding ascii dist/SHA256SUMS.txt
+          Get-Content dist/SHA256SUMS.txt
+
+      - name: Attestation de provenance
+        if: env.IS_RELEASE == 'true'
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: |
+            dist/CKeeper.exe
+            dist/CKeeper.zip
+
+      - name: Creer la release (brouillon)
+        if: env.IS_RELEASE == 'true'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $notes = @"
+          SHA-256 :
+
+          ``````
+          $(Get-Content dist/SHA256SUMS.txt -Raw)
+          ``````
+
+          Verifier la provenance : ``gh attestation verify CKeeper.exe --repo ${{ github.repository }}``
+          "@
+          gh release create "${{ github.ref_name }}" --draft --verify-tag --title "CKeeper ${{ github.ref_name }}" --notes "$notes" `
+            dist/CKeeper.exe dist/CKeeper.zip dist/SHA256SUMS.txt LISEZMOI.txt
