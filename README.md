@@ -2,6 +2,8 @@
 
 Gestionnaire d'historique du presse-papiers pour Windows, **léger** et **chiffré**.
 
+![Démonstration de CKeeper](docs/demo.gif)
+
 - Un seul exécutable, sans installateur ni dépendance (.NET Framework 4.x, inclus dans Windows 10/11).
 - Historique chiffré sur le disque (AES-256 + HMAC-SHA256, clé protégée par DPAPI), avec une **clé de récupération** exportable.
 - Liste qui suit la souris, avec sélection à la molette. Fenêtre de recherche au clavier.
