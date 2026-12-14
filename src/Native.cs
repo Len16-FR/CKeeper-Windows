@@ -1,4 +1,7 @@
-﻿// CKeeper - appels Win32 (aucun hook clavier/souris : uniquement RegisterHotKey + AddClipboardFormatListener)
+﻿// CKeeper - appels Win32
+// Aucun hook clavier. Raccourcis : RegisterHotKey ; presse-papiers : AddClipboardFormatListener.
+// Un hook souris bas niveau (WH_MOUSE_LL) est installé UNIQUEMENT pendant que la liste « molette » est affichée.
+// Double appui sur Ctrl : GetLastInputInfo + état de la seule touche Ctrl (aucun balayage des autres touches).
 using System;
 using System.Runtime.InteropServices;
 
@@ -143,6 +146,32 @@ namespace CKeeper
         public static extern short GetAsyncKeyState(int vKey);
 
         public static bool IsDown(int vk) { return (GetAsyncKeyState(vk) & 0x8000) != 0; }
+
+        public const int VK_LBUTTON = 0x01, VK_RBUTTON = 0x02, VK_MBUTTON = 0x04;
+
+        /// <summary>Un bouton de souris (gauche, droit, milieu) est-il enfoncé ?</summary>
+        public static bool MouseButtonDown()
+        {
+            return IsDown(VK_LBUTTON) || IsDown(VK_RBUTTON) || IsDown(VK_MBUTTON);
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct LASTINPUTINFO
+        {
+            public uint cbSize;
+            public uint dwTime;
+        }
+
+        [DllImport("user32.dll")]
+        private static extern bool GetLastInputInfo(ref LASTINPUTINFO plii);
+
+        /// <summary>Horodatage (GetTickCount) de la dernière entrée clavier/souris de la session. Ne dit rien de son contenu.</summary>
+        public static uint LastInputTick()
+        {
+            LASTINPUTINFO i = new LASTINPUTINFO();
+            i.cbSize = (uint)Marshal.SizeOf(typeof(LASTINPUTINFO));
+            return GetLastInputInfo(ref i) ? i.dwTime : 0;
+        }
 
         /// <summary>Envoie seulement « V » si Ctrl est déjà enfoncé physiquement, sinon Ctrl+V.</summary>
         public static void SendPaste()
