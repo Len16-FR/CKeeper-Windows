@@ -6,7 +6,8 @@
 //
 // - La clé maître (voir KeyRing.cs) chiffre et authentifie le fichier (encrypt-then-MAC, comparaison en temps constant).
 // - L'en-tête (dont les deux enveloppes) est couvert par le HMAC : il ne peut pas être modifié sans détection.
-// - Nouvel IV à chaque écriture ; écriture atomique (fichier temporaire + remplacement).
+// - Nouvel IV à chaque écriture ; écriture atomique (fichier temporaire + remplacement, avec nouvelles tentatives :
+//   l'historique existant n'est jamais supprimé avant d'être remplacé).
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -137,6 +138,7 @@ namespace CKeeper
                 {
                     // Clé ré-enveloppée pour la session courante après une récupération.
                     ring.RewrapForWindows(master);
+                    ring.Keep(master);
                     ring.NeedsSave = true;
                 }
                 return items;
@@ -257,13 +259,28 @@ namespace CKeeper
                 fs.Write(data, 0, data.Length);
                 fs.Flush(true);
             }
-            if (File.Exists(path))
+            // Le fichier peut être brièvement verrouillé (antivirus, indexation, sauvegarde…) : on réessaie.
+            // En cas d'échec persistant, l'ancien historique reste intact et l'exception remonte
+            // (l'enregistrement sera retenté à la prochaine modification).
+            const int Attempts = 5;
+            for (int i = 1; ; i++)
             {
-                try { File.Replace(tmp, path, null); return; }
-                catch (IOException) { }
-                File.Delete(path);
+                try
+                {
+                    if (File.Exists(path)) File.Replace(tmp, path, null);
+                    else File.Move(tmp, path);
+                    return;
+                }
+                catch (Exception ex)
+                {
+                    if (!(ex is IOException || ex is UnauthorizedAccessException) || i >= Attempts)
+                    {
+                        try { File.Delete(tmp); } catch (Exception) { }
+                        throw;
+                    }
+                }
+                System.Threading.Thread.Sleep(20 * i);   // 20, 40, 60, 80 ms : 200 ms au pire
             }
-            File.Move(tmp, path);
         }
 
         private static bool FixedTimeEquals(byte[] a, byte[] b)

@@ -87,11 +87,12 @@ Les paramètres sont enregistrés dans `%LOCALAPPDATA%\CKeeper\CKeeper.ini`.
 | Stockage | `%LOCALAPPDATA%\CKeeper\historique.ckdb`, **chiffré** |
 | Chiffrement | AES-256-CBC + HMAC-SHA256 (chiffrer puis authentifier) |
 | Clé | clé maître de 512 bits protégée par **DPAPI** (compte Windows) **et** par une **clé de récupération** optionnelle |
+| Clé en mémoire | DPAPI n'est appelé qu'au démarrage ; la clé reste ensuite chiffrée en mémoire (`ProtectedMemory`) |
 | Intégrité | un fichier modifié ou corrompu est détecté et mis de côté |
 | Données sensibles | ignorées : formats Windows « ne pas historiser » + liste d'applications exclues |
 | Rétention | 7 jours par défaut (hors épinglés), 100 éléments maximum |
 | Mode sans disque | décocher « Conserver l'historique sur le disque » |
-| Entrées | hook souris **uniquement pendant que la liste molette est ouverte** ; aucun hook clavier |
+| Entrées | hook souris **uniquement pendant que la liste molette est ouverte** ; aucun hook clavier ; double Ctrl détecté via `GetLastInputInfo` et l'état de la seule touche Ctrl (les autres touches ne sont jamais lues) |
 | Comportement | aucun accès réseau, aucune élévation, aucun import automatique ; le registre n'est modifié que par l'option « Démarrer avec Windows » (`HKCU\…\Run`) |
 
 ### Clé de récupération

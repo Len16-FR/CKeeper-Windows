@@ -100,6 +100,9 @@ namespace CKeeper
             ApplyInputSettings(true);
             if (dirty) SaveNow(); // ex. clé ré-enveloppée après une récupération
 
+            // Fermeture de session / arrêt de Windows : enregistre immédiatement ce qui attend encore le minuteur.
+            SystemEvents.SessionEnding += OnSessionEnding;
+
             // Nouvelle version : simple comparaison avec la version notée dans le .ini (aucun accès réseau).
             string version = AboutDialog.Version;
             string previousVersion = settings.LastVersion;
@@ -970,10 +973,16 @@ namespace CKeeper
             ExitThread();
         }
 
+        private void OnSessionEnding(object sender, SessionEndingEventArgs e)
+        {
+            try { SaveNow(); } catch (Exception) { }
+        }
+
         protected override void Dispose(bool disposing)
         {
             if (disposing)
             {
+                SystemEvents.SessionEnding -= OnSessionEnding;
                 if (hook != null) hook.Dispose();
                 if (ctrlTap != null) ctrlTap.Dispose();
                 foreach (WinTimer t in new WinTimer[] { readTimer, saveTimer, purgeTimer, flashTimer, pasteTimer, copyTimer })

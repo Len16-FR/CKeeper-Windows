@@ -1,6 +1,7 @@
 ﻿// CKeeper - entrées « à l'ancienne » : molette globale et double appui sur Ctrl
 using System;
 using System.Diagnostics;
+using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
@@ -79,10 +80,12 @@ namespace CKeeper
     }
 
     /// <summary>
-    /// Détecte un double appui « seul » sur Ctrl (sans hook clavier).
-    /// Pas de hook clavier : lecture de l'état de la touche Ctrl toutes les 30 ms.
-    /// Les autres touches ne sont examinées que pendant un appui sur Ctrl, pour ignorer Ctrl+C, Ctrl+V, Ctrl+clic…
-    /// Aucune frappe n'est mémorisée.
+    /// Détecte un double appui « seul » sur Ctrl, sans hook clavier et sans lire l'état des autres touches.
+    /// Toutes les 30 ms : GetLastInputInfo (horodatage de la dernière entrée, comme un détecteur d'inactivité).
+    /// Tant qu'aucune entrée n'a eu lieu, rien d'autre n'est lu. Sinon, seul l'état de Ctrl est consulté.
+    /// Une entrée survenue pendant l'appui ou entre les deux appuis, sans déplacement du pointeur,
+    /// est forcément une autre touche, la molette ou un clic (Ctrl+C, Ctrl+V, Ctrl+molette…) : ce n'est pas un « tap ».
+    /// Aucune touche n'est identifiée ni mémorisée.
     /// </summary>
     internal sealed class CtrlDoubleTap : IDisposable
     {
@@ -92,6 +95,8 @@ namespace CKeeper
         private readonly Stopwatch clock = Stopwatch.StartNew();
         private bool wasDown, polluted;
         private long downAt, lastTapAt = -1;
+        private uint lastInput;
+        private Point lastCursor;
 
         public event EventHandler DoubleTap;
 
@@ -105,19 +110,36 @@ namespace CKeeper
         public bool Enabled
         {
             get { return timer.Enabled; }
-            set { timer.Enabled = value; wasDown = false; lastTapAt = -1; }
+            set
+            {
+                wasDown = false;
+                lastTapAt = -1;
+                lastInput = Native.LastInputTick();
+                lastCursor = Cursor.Position;
+                timer.Enabled = value;
+            }
         }
 
         private void Tick(object sender, EventArgs e)
         {
             long now = clock.ElapsedMilliseconds;
-            bool down = Native.IsDown(Native.VK_CONTROL);
-            bool pending = lastTapAt >= 0 && now - lastTapAt <= MaxGapMs;
-            if (!pending) lastTapAt = -1;
+            if (lastTapAt >= 0 && now - lastTapAt > MaxGapMs) lastTapAt = -1;
 
-            if (down || pending)
+            uint input = Native.LastInputTick();
+            bool newInput = input != lastInput;
+            // Aucune entrée depuis le dernier passage : l'état de Ctrl n'a pas pu changer.
+            // (Pendant un appui, Ctrl est relu à chaque passage pour ne jamais rater le relâchement.)
+            if (!newInput && !wasDown) return;
+            lastInput = input;
+
+            bool down = Native.IsDown(Native.VK_CONTROL);
+            bool other = false;
+            if (newInput)
             {
-                if (OtherInputDown()) { polluted = true; lastTapAt = -1; }
+                Point cursor = Cursor.Position;
+                // Entrée sans déplacement du pointeur (ou bouton de souris enfoncé) : autre touche, molette ou clic.
+                other = cursor == lastCursor || Native.MouseButtonDown();
+                lastCursor = cursor;
             }
 
             if (down && !wasDown)
@@ -125,7 +147,11 @@ namespace CKeeper
                 downAt = now;
                 polluted = false;
             }
-            else if (!down && wasDown)
+            else if (down)
+            {
+                if (other) polluted = true;
+            }
+            else if (wasDown)
             {
                 bool tap = !polluted && now - downAt <= MaxPressMs;
                 if (!tap) lastTapAt = -1;
@@ -137,18 +163,11 @@ namespace CKeeper
                 }
                 else lastTapAt = now;
             }
-            wasDown = down;
-        }
-
-        private static bool OtherInputDown()
-        {
-            for (int vk = 0x01; vk <= 0xFE; vk++)
+            else if (other)
             {
-                if (vk == 0x11 || vk == 0xA2 || vk == 0xA3) continue; // Ctrl, Ctrl gauche/droit
-                if (vk == 0x07 || vk == 0x0A || vk == 0x0B || vk == 0xFF) continue; // non attribuées
-                if (Native.IsDown(vk)) return true;
+                lastTapAt = -1;   // autre entrée entre les deux taps
             }
-            return false;
+            wasDown = down;
         }
 
         public void Dispose() { timer.Dispose(); }

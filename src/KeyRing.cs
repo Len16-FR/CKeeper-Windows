@@ -8,7 +8,9 @@
 //          à conserver hors du poste (gestionnaire de mots de passe, coffre…).
 //   - Si DPAPI ne fonctionne plus (profil recréé, nouveau poste, réinitialisation du mot de passe d'un compte local…),
 //     la clé de récupération déverrouille la clé maître, qui est ré-enveloppée pour la nouvelle session : rien n'est perdu.
-//   - La clé maître ne reste jamais en clair en mémoire : elle est désenveloppée à chaque enregistrement puis effacée.
+//   - DPAPI n'est sollicité qu'UNE fois, au démarrage. La clé maître reste ensuite en mémoire, chiffrée par
+//     ProtectedMemory (CryptProtectMemory, portée processus) : elle n'est en clair que le temps d'un enregistrement,
+//     puis effacée.
 using System;
 using System.Security.Cryptography;
 using System.Text;
@@ -29,6 +31,7 @@ namespace CKeeper
         public byte[] Dpapi;      // clé maître protégée par DPAPI
         public byte[] Recovery;   // clé maître protégée par la clé de récupération (null si non créée)
         public bool NeedsSave;    // l'en-tête doit être réécrit (clé ré-enveloppée après une récupération)
+        private byte[] sealedMaster; // clé maître chiffrée par ProtectedMemory (null tant qu'elle n'a pas été déverrouillée)
 
         public bool HasRecovery
         {
@@ -45,17 +48,39 @@ namespace CKeeper
             KeyRing r = new KeyRing();
             r.KeyId = Random(16);
             byte[] master = Random(64);
-            try { r.Dpapi = ProtectedData.Protect(master, Entropy, DataProtectionScope.CurrentUser); }
+            try
+            {
+                r.Dpapi = ProtectedData.Protect(master, Entropy, DataProtectionScope.CurrentUser);
+                r.Keep(master);
+            }
             finally { Array.Clear(master, 0, master.Length); }
             return r;
         }
 
-        /// <summary>Renvoie la clé maître (64 octets). L'appelant DOIT l'effacer (Array.Clear) après usage.</summary>
+        /// <summary>
+        /// Renvoie une copie de la clé maître (64 octets). L'appelant DOIT l'effacer (Array.Clear) après usage.
+        /// Seul le premier appel sollicite DPAPI ; les suivants déchiffrent la copie gardée par ProtectedMemory.
+        /// </summary>
         public byte[] UnlockWithWindows()
         {
+            if (sealedMaster != null)
+            {
+                byte[] copy = (byte[])sealedMaster.Clone();
+                ProtectedMemory.Unprotect(copy, MemoryProtectionScope.SameProcess);
+                return copy;
+            }
             byte[] k = ProtectedData.Unprotect(Dpapi, Entropy, DataProtectionScope.CurrentUser);
             if (k.Length != 64) { Array.Clear(k, 0, k.Length); throw new CryptographicException("clé invalide"); }
+            Keep(k);
             return k;
+        }
+
+        /// <summary>Garde en mémoire une copie de la clé maître, chiffrée par ProtectedMemory (64 octets : multiple de 16).</summary>
+        public void Keep(byte[] master)
+        {
+            byte[] copy = (byte[])master.Clone();
+            ProtectedMemory.Protect(copy, MemoryProtectionScope.SameProcess);
+            sealedMaster = copy;
         }
 
         /// <summary>Ré-enveloppe la clé maître pour la session Windows courante (après une récupération).</summary>
